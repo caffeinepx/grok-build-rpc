@@ -263,7 +263,7 @@ impl Default for Display {
         Display {
             details: "{project}[ · {branch}]".into(),
             state: "{activity}[ · +{other_sessions} more]".into(),
-            large_image: "grok".into(),
+            large_image: "grok-original".into(),
             large_text: "Grok Build[ {grok_version}][ · {model}]".into(),
             small_image: "{activity_icon}".into(),
             small_text: "{activity}".into(),
@@ -621,10 +621,14 @@ preset = "default"
 #
 # Images are asset keys uploaded to your Discord app (Rich Presence → Art Assets),
 # or https:// URLs.
+# large_image keys for the Grok logo:
+#   grok-original  white mark on a dark tile (default; readable on light and dark Discord)
+#   grok           white mark, transparent background (best on dark Discord)
+#   grok-black     black mark, transparent background (best on light Discord)
 [display]
 details = "{project}[ · {branch}]"
 state = "{activity}[ · +{other_sessions} more]"
-large_image = "grok"
+large_image = "grok-original"
 large_text = "Grok Build[ {grok_version}][ · {model}]"
 small_image = "{activity_icon}"
 small_text = "{activity}"

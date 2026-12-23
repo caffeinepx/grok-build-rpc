@@ -27,6 +27,7 @@ The running daemon reloads the file about 0.5 s after you save it. If a save is 
 
 `[display]` holds the fields `details`, `state`, `large_image`, `large_text`, `small_image` and `small_text`. A field that renders empty is left out.
 Images can be asset keys uploaded to the Discord app (Rich Presence → Art Assets) or `https://` URLs.
+The default `large_image` is `grok-original`, the white mark on a dark tile. Switch it to `grok` for the white transparent mark, or `grok-black` for the black transparent mark. Discord shows one image to every viewer, so it cannot follow each person's light or dark theme.
 
 `[display.states.<state>]` overrides any of those fields for one state. `[presets.<name>]` is a named pack of `{activity}` lines (`Idle`, `Reading {file|files}`, and the rest). `preset = "default"` selects the pack. `grok-rpc preset` lists them, and `grok-rpc preset <name>` switches. `[labels]` overrides one line of the active pack. A pack can also set `sessions_2`, `sessions_3` and `sessions_many`, the lines behind `{sessions}` (`sessions_many = "Running {session_count} sessions"`). Lines a pack leaves out use the `default` wording. Those lines are templates, but they can't use `{activity}` or `{sessions}`. `{tokens}`, `{cost}` and `{turns}` stay empty until `show_stats` is on. There is no context-window variable.
 
@@ -66,6 +67,7 @@ activity_type = "watching"
 [display]
 details = "{project}[ ({branch})]"
 state = "{activity}[ · {tokens} tokens]"
+large_image = "grok"
 
 [display.states.idle]
 state = "AFK"

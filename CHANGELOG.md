@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3] - 2026-12-23
+
+### Changed
+
+- Default `large_image` is now `grok-original`, the white Grok mark on a dark tile.
+- The default config lists the other logo keys: `grok` (white, transparent) and `grok-black` (black, transparent).
+
 ## [0.1.2] - 2026-12-23
 
 Fixes for Grok Build's unified channel. Sessions now live under `~/.grok/agent-host/`, and the old session-folder lookup left model, tokens, and version blank.
