@@ -1,5 +1,7 @@
 # Configuring grok-rpc
 
+This is the full configuration guide. The README only shows the common switches.
+
 Config file: `~/.config/grok-rpc/config.toml`. You can point to a different file with `GROK_RPC_CONFIG`.
 
 - `grok-rpc config init` writes a fully commented default file.

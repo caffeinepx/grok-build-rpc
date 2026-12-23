@@ -50,6 +50,8 @@ grok-rpc preset unhinged  # switch (applies immediately)
 
 ## Configure
 
+The default card is enough to get started. The config file has a lot more than that: card text, presets, privacy, idle timeout, Discord images, buttons and hidden projects.
+
 Edit `~/.config/grok-rpc/config.toml`. Changes apply when you save.
 
 ```toml
@@ -61,9 +63,17 @@ state   = "{project}[ · {branch}]"
 show_file_names = true   # "Editing main.rs" instead of "Editing code"
 ```
 
+Common things people change:
+
+- `preset` picks a text pack. `grok-rpc preset unhinged` switches it live.
+- `[display]` sets the two Discord lines, the images and per-state overrides.
+- `[privacy]` turns on file names, command names, titles, token stats and cost.
+- `idle_timeout_minutes` and `timestamp` control when a quiet session disappears and whether the elapsed timer runs.
+- `[[buttons]]` adds up to two links. Only other people see them.
+
 By default only the project, branch, model and kind of activity are shown. File names, command names, token stats and session titles are opt-in. Full commands and prompts are never sent.
 
-See **[docs/config.md](docs/config.md)** for every variable, custom presets, buttons and hidden projects.
+The full guide is **[docs/config.md](docs/config.md)**. It lists every setting, template variable, custom preset and hidden-project rule. `grok-rpc config init` writes a commented default file, and `grok-rpc config check` validates yours and previews the result.
 
 ## Commands
 
