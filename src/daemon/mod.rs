@@ -134,8 +134,8 @@ pub fn run(idle_exit: bool) -> io::Result<()> {
     let mut cfg = ConfigWatch::new(config::config_path());
     let grok_home = paths::grok_home();
     let active_sessions = grok_home.join("active_sessions.json");
-    let grok_version = enrich::grok_version(&grok_home);
-    let mut state = State::new(grok_home);
+    let mut grok_version = enrich::grok_version(&grok_home);
+    let mut state = State::new(grok_home.clone());
     let mut ipc = Ipc::new(cfg.client_id());
     let mut sent: Option<Option<Value>> = None; // what Discord currently shows (None = unknown)
     let mut last_send_ms = 0u64;
@@ -213,6 +213,8 @@ pub fn run(idle_exit: bool) -> io::Result<()> {
                 Err(e) => warn!("active_sessions.json: {e}"),
             }
         }
+
+        grok_version = enrich::grok_version(&grok_home);
 
         if cfg.poll() {
             let id = cfg.client_id();

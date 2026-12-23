@@ -45,7 +45,7 @@ States: `idle thinking approval compacting error edit terminal read search web s
 | `mcp_server` | server name for MCP tools | – |
 | `error` | "Rate limited", "Server error", … | – |
 | `session_title` | Grok's generated session title | `show_session_title` (off) |
-| `tokens`, `cost`, `turns` | session totals (`1.3M`, `$0.31`, `4`). The cost unit is still unverified | `show_stats` (off) |
+| `tokens`, `cost`, `turns` | session totals (`1.3M`, `$0.31`, `4`). Cost is `costUsdTicks / 1e10`. Empty when Grok has not recorded a cost | `show_stats` (off) |
 | `edits`, `commands` | counts for this session | – |
 | `subagents` | number of running subagents (empty when 0) | – |
 | `other_sessions`, `session_count` | number of other open sessions (empty when 0), and the total | – |

@@ -44,7 +44,7 @@ pub fn human_count(n: u64) -> String {
     format!("{}{unit}", s.strip_suffix(".0").unwrap_or(&s))
 }
 
-/// `costUsdTicks` → dollars. Unit assumed 1e-10 USD (unverified).
+/// `costUsdTicks` → dollars. 10^10 ticks per USD.
 pub fn format_cost(ticks: u64) -> String {
     let usd = ticks as f64 / 1e10;
     if ticks == 0 {

@@ -64,22 +64,34 @@ impl ToolKind {
 pub fn classify_tool(name: &str) -> ToolKind {
     match name {
         "search_replace" | "write" | "hashline_edit" | "hashline_write" | "StrReplace"
-        | "EditNotebook" => ToolKind::Edit,
+        | "EditNotebook" | "Edit" | "Write" | "MultiEdit" | "Delete" | "delete" => ToolKind::Edit,
         "run_terminal_command"
+        | "run_terminal_cmd"
         | "get_command_or_subagent_output"
         | "kill_command_or_subagent"
         | "monitor"
-        | "Shell" => ToolKind::Terminal,
-        "read_file" => ToolKind::Read,
-        "grep" | "list_dir" | "search_tool" => ToolKind::Search,
-        "web_search" | "web_fetch" | "Fetch" => ToolKind::Web,
-        "spawn_subagent" | "workflow" | "Task" => ToolKind::Subagent,
-        "todo_write" | "enter_plan_mode" | "exit_plan_mode" | "scheduler_create"
-        | "scheduler_delete" | "scheduler_list" => ToolKind::Plan,
+        | "Shell"
+        | "AwaitShell"
+        | "Await" => ToolKind::Terminal,
+        "read_file" | "Read" | "hashline_read" => ToolKind::Read,
+        "grep" | "list_dir" | "search_tool" | "Grep" | "Glob" | "List" => ToolKind::Search,
+        "web_search" | "web_fetch" | "Fetch" | "WebSearch" | "WebFetch" => ToolKind::Web,
+        "spawn_subagent" | "workflow" | "Task" | "Execute" => ToolKind::Subagent,
+        "todo_write" | "TodoWrite" | "enter_plan_mode" | "exit_plan_mode" | "CreatePlan"
+        | "scheduler_create" | "scheduler_delete" | "scheduler_list" => ToolKind::Plan,
         "ask_user_question" | "AskQuestion" => ToolKind::Question,
-        "image_gen" | "image_edit" | "image_to_video" | "reference_to_video" => ToolKind::Media,
+        "image_gen" | "image_edit" | "image_to_video" | "reference_to_video" | "GenerateImage"
+        | "GenerateVideo" => ToolKind::Media,
         n if n.starts_with("hashline_") => ToolKind::Edit,
-        n if n.contains("__") || n == "use_tool" => ToolKind::Mcp,
+        n if n.contains("__")
+            || n == "use_tool"
+            || n == "CallMcpTool"
+            || n == "GetMcpTools"
+            || n == "CallDynamicTool"
+            || n == "GetDynamicTools" =>
+        {
+            ToolKind::Mcp
+        }
         _ => ToolKind::Other,
     }
 }
@@ -245,6 +257,9 @@ impl Session {
                 self.summary = s;
             }
             if let Some(u) = enrich::read_usage(dir) {
+                if self.summary.model.is_none() {
+                    self.summary.model = u.model.clone();
+                }
                 self.usage = u;
             }
         }
@@ -324,26 +339,32 @@ impl State {
         if let Some(mode) = str_field(ev, &["permissionMode", "permission_mode"]) {
             session.permission_mode = Some(mode.to_owned());
         }
-        if session.session_dir.is_none() {
-            session.session_dir = str_field(ev, &["transcriptPath", "transcript_path"])
-                .and_then(|p| Path::new(p).parent().map(Path::to_path_buf))
-                .or_else(|| {
-                    let cwd = str_field(ev, &["cwd"])?;
-                    enrich::guess_session_dir(&grok_home, cwd, &id)
-                });
+        if session
+            .session_dir
+            .as_deref()
+            .is_none_or(|dir| !enrich::looks_like_session_dir(dir))
+        {
+            let cwd = str_field(ev, &["cwd"]).unwrap_or("");
+            if let Some(dir) = enrich::resolve_session_dir(
+                &grok_home,
+                cwd,
+                &id,
+                str_field(ev, &["transcriptPath", "transcript_path"]),
+            ) {
+                session.session_dir = Some(dir);
+            }
         }
+        session.refresh();
 
         match event.as_str() {
             "SessionStart" => {
                 session.started_s = now_ms / 1000;
                 session.activity = Activity::Idle;
                 session.subagents = 0;
-                session.refresh();
             }
             "UserPromptSubmit" => {
                 session.activity = Activity::Thinking;
                 session.turn_started_s = Some(now_ms / 1000);
-                session.refresh();
             }
             "PreToolUse" => {
                 let name = str_field(ev, &["toolName", "tool_name"])
@@ -352,17 +373,35 @@ impl State {
                 let kind = classify_tool(&name);
                 match kind {
                     ToolKind::Edit => session.edits += 1,
-                    ToolKind::Terminal if name == "run_terminal_command" => session.commands += 1,
+                    ToolKind::Terminal
+                        if matches!(
+                            name.as_str(),
+                            "run_terminal_command" | "run_terminal_cmd" | "Shell"
+                        ) =>
+                    {
+                        session.commands += 1
+                    }
                     _ => {}
                 }
                 let input = ev.get("toolInput").or_else(|| ev.get("tool_input"));
                 // Only edit/read tools target a file. grep/list_dir `path` is a folder.
                 let file = matches!(kind, ToolKind::Edit | ToolKind::Read)
-                    .then(|| input.and_then(file_from_input))
+                    .then(|| {
+                        input.and_then(file_from_input).or_else(|| {
+                            str_field(ev, &["resolvedPath", "resolved_path"]).and_then(|p| {
+                                Path::new(p)
+                                    .file_name()
+                                    .map(|n| n.to_string_lossy().into_owned())
+                            })
+                        })
+                    })
                     .flatten();
                 let command = input
-                    .and_then(|i| i.get("command"))
-                    .and_then(Value::as_str)
+                    .and_then(|i| {
+                        i.get("command")
+                            .or_else(|| i.get("cmd"))
+                            .and_then(Value::as_str)
+                    })
                     .and_then(command_program);
                 session.activity = Activity::Tool {
                     kind,
@@ -388,7 +427,6 @@ impl State {
                 session.activity = Activity::Idle;
                 session.turn_started_s = None;
                 session.subagents = 0;
-                session.refresh();
             }
             "StopFailure" => {
                 let kind = str_field(ev, &["error"]).unwrap_or("unknown").to_owned();
@@ -639,5 +677,60 @@ mod tests {
             1,
         );
         assert_eq!(st.primary().unwrap().activity, Activity::Thinking);
+    }
+
+    #[test]
+    fn unified_transcript_enriches_tokens_and_model() {
+        let home = std::env::temp_dir().join(format!("grok-rpc-state-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let sid = "864802dc-156d-4875-82e1-004f22ca2a60";
+        let session = home.join("agent-host/sessions").join(sid);
+        std::fs::create_dir_all(&session).unwrap();
+        std::fs::write(
+            session.join("usage.json"),
+            r#"{"session":{"totalTokens":416711,"turnCount":1,"primaryModelId":"grok-4.7"}}"#,
+        )
+        .unwrap();
+        std::fs::write(session.join("grok-session-model"), "grok-4.7\n").unwrap();
+        std::fs::write(session.join("grok-session-effort"), "grok-4.7\nhigh\n").unwrap();
+        let transcript = home
+            .join("agent-host/projects/demo/agent-transcripts")
+            .join(sid)
+            .join(format!("{sid}.jsonl"));
+        std::fs::create_dir_all(transcript.parent().unwrap()).unwrap();
+        std::fs::write(&transcript, "{}\n").unwrap();
+
+        let mut st = State::new(&home);
+        st.apply(
+            &json!({
+                "hook_event_name": "PreToolUse",
+                "sessionId": sid,
+                "cwd": "/home/latte/Projects/grok-build-rpc",
+                "workspaceRoot": "/home/latte/Projects/grok-build-rpc",
+                "transcriptPath": transcript,
+                "toolName": "read_file",
+                "toolInput": {"target_file": "/home/latte/Projects/grok-build-rpc/src/main.rs"}
+            }),
+            1_000,
+        );
+        let s = st.primary().unwrap();
+        assert_eq!(s.usage.total_tokens, 416711);
+        assert_eq!(s.summary.model.as_deref(), Some("grok-4.7"));
+        assert_eq!(s.summary.effort.as_deref(), Some("high"));
+        match &s.activity {
+            Activity::Tool { file, .. } => assert_eq!(file.as_deref(), Some("main.rs")),
+            a => panic!("{a:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn classifies_unified_tool_aliases() {
+        assert_eq!(classify_tool("Read"), ToolKind::Read);
+        assert_eq!(classify_tool("Grep"), ToolKind::Search);
+        assert_eq!(classify_tool("Glob"), ToolKind::Search);
+        assert_eq!(classify_tool("Write"), ToolKind::Edit);
+        assert_eq!(classify_tool("Shell"), ToolKind::Terminal);
+        assert_eq!(classify_tool("WebSearch"), ToolKind::Web);
     }
 }
